@@ -1,8 +1,11 @@
 # ==================================================
 # 跨设备共用分流：
 # 中国大陆/局域网直连；
-# YouTube、Netflix、Disney+ → 香港自动；
-# 其余境外 → 美国自动。
+# YouTube、Netflix、Disney+ → 流媒体（默认 香港自动）；
+# 其余境外 → PROXY（默认 美国自动）。
+#
+# 规则只指向“选择”组，自动组作为选择组的默认项，
+# 需要时可在面板里手动切换出口或指定单个节点。
 #
 # 节点由 3x-ui 自动生成，本文件不包含 proxies:。
 # 节点名称必须形如：
@@ -12,7 +15,24 @@
 # ==================================================
 
 proxy-groups:
-  # 流媒体：仅从香港节点里自动选延迟更低者
+  # 普通海外流量出口（MATCH 指向这里）；第一项为默认
+  - name: PROXY
+    type: select
+    proxies:
+      - 美国自动
+      - 香港自动
+      - 手动节点
+      - DIRECT
+
+  # 流媒体出口；第一项为默认
+  - name: 流媒体
+    type: select
+    proxies:
+      - 香港自动
+      - 美国自动
+      - 手动节点
+
+  # 仅从香港节点里自动选延迟更低者
   - name: 香港自动
     type: url-test
     include-all: true
@@ -22,7 +42,7 @@ proxy-groups:
     tolerance: 50
     lazy: true
 
-  # 普通海外流量：仅从美国节点里自动选延迟更低者
+  # 仅从美国节点里自动选延迟更低者
   - name: 美国自动
     type: url-test
     include-all: true
@@ -32,13 +52,11 @@ proxy-groups:
     tolerance: 50
     lazy: true
 
-  # 手动排障入口；通常不作为最终规则目标
-  - name: PROXY
+  # 手动指定单个节点（排障或固定某条线路时用）
+  - name: 手动节点
     type: select
-    proxies:
-      - 香港自动
-      - 美国自动
-      - DIRECT
+    include-all: true
+    filter: '^(HK|US)-'
 
 rules:
   # ============================
@@ -66,14 +84,14 @@ rules:
   - IP-CIDR,104.233.230.153/32,DIRECT,no-resolve
 
   # ============================
-  # 流媒体：香港自动选择
+  # 流媒体：流媒体组（默认 香港自动）
   # ============================
-  - GEOSITE,youtube,香港自动
-  - GEOSITE,netflix,香港自动
-  - GEOSITE,disney,香港自动
-  - DOMAIN-SUFFIX,disneyplus.com,香港自动
-  - DOMAIN-SUFFIX,disney-plus.net,香港自动
-  - DOMAIN-SUFFIX,disney.com,香港自动
+  - GEOSITE,youtube,流媒体
+  - GEOSITE,netflix,流媒体
+  - GEOSITE,disney,流媒体
+  - DOMAIN-SUFFIX,disneyplus.com,流媒体
+  - DOMAIN-SUFFIX,disney-plus.net,流媒体
+  - DOMAIN-SUFFIX,disney.com,流媒体
 
   # ============================
   # 中国大陆：直连
@@ -82,6 +100,6 @@ rules:
   - GEOIP,CN,DIRECT,no-resolve
 
   # ============================
-  # 其他境外：美国自动选择
+  # 其他境外：PROXY（默认 美国自动）
   # ============================
-  - MATCH,美国自动
+  - MATCH,PROXY
