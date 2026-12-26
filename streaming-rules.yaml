@@ -1,62 +1,151 @@
 # ==================================================
-# 跨设备共用分流：
-# 中国大陆/局域网直连；
-# YouTube、Netflix、Disney+ → 流媒体（默认 香港自动）；
-# 其余境外 → PROXY（默认 美国自动）。
-#
-# 规则只指向“选择”组，自动组作为选择组的默认项，
-# 需要时可在面板里手动切换出口或指定单个节点。
+# OpenWrt 旁路由分流规则（天津联通优化版 - 方案 A）
+# - 中国大陆 / 局域网 / 自建 VPS：直连
+# - AI 服务 / YouTube / TikTok → 默认 美国故障转移 (US-01 > US-03 > US-02)
+# - 港台流媒体 (Netflix / Disney+ / Viu / TVB) → 默认 香港故障转移 (HK-03 > HK-01 > HK-02)
+# - 其余境外流量 (PROXY) → 默认 香港故障转移 (HK-03 40ms 低延迟优先)
 #
 # 节点由 3x-ui 自动生成，本文件不包含 proxies:。
-# 节点名称必须形如：
-# HK-01-Reality / HK-01-Hysteria2
-# US-01-Reality / US-01-Hysteria2
-# US-02-Reality / US-02-Hysteria2
+# 节点名称须以 HK-01 / HK-02 / HK-03 / US-01 / US-02 / US-03 开头。
 # ==================================================
 
 proxy-groups:
-  # 普通海外流量出口（MATCH 指向这里）；第一项为默认
+  # ----------------------------
+  # 顶层业务选择组（面板可见）
+  # ----------------------------
+  # 普通海外流量出口（MATCH 指向这里）；默认低延迟香港
   - name: PROXY
     type: select
     proxies:
-      - 美国自动
-      - 香港自动
+      - 香港故障转移
+      - 美国故障转移
       - 手动节点
       - DIRECT
 
-  # 流媒体出口；第一项为默认
-  - name: 流媒体
+  # AI 生产力出口（ChatGPT / Claude / Gemini / Grok / Perplexity 等）；默认美西 9929
+  - name: AI 服务
     type: select
     proxies:
-      - 香港自动
-      - 美国自动
+      - 美国故障转移
       - 手动节点
 
-  # 仅从香港节点里自动选延迟更低者
-  - name: 香港自动
-    type: url-test
-    include-all: true
-    filter: '^HK-'
+  # YouTube 高码率视频出口；默认美西 9929（晚高峰 140M+ 稳播 4K60）
+  - name: YouTube
+    type: select
+    proxies:
+      - 美国故障转移
+      - 香港故障转移
+      - 手动节点
+
+  # 港台流媒体出口（Netflix / Disney+ / Viu / TVB）；默认香港港区官中片库
+  - name: 港台流媒体
+    type: select
+    proxies:
+      - 香港故障转移
+      - 美国故障转移
+      - 手动节点
+
+  # TikTok 出口；默认美区原生解锁
+  - name: TikTok
+    type: select
+    proxies:
+      - 美国故障转移
+      - 手动节点
+
+  # ----------------------------
+  # 严格优先级主备故障转移组
+  # ----------------------------
+  # 香港优先级：HK-03 (AS979 40ms) > HK-01 (AS150452) > HK-02 (AWS)
+  - name: 香港故障转移
+    type: fallback
+    proxies:
+      - HK-03-节点组
+      - HK-01-节点组
+      - HK-02-节点组
     url: https://www.gstatic.com/generate_204
-    interval: 300
-    tolerance: 50
+    interval: 180
     lazy: true
 
-  # 仅从美国节点里自动选延迟更低者
-  - name: 美国自动
-    type: url-test
-    include-all: true
-    filter: '^US-'
+  # 美国优先级：US-01 (9929主力) > US-03 (圣何塞2C4G) > US-02 (圣何塞1C2G)
+  - name: 美国故障转移
+    type: fallback
+    proxies:
+      - US-01-节点组
+      - US-03-节点组
+      - US-02-节点组
     url: https://www.gstatic.com/generate_204
-    interval: 300
-    tolerance: 50
+    interval: 180
     lazy: true
 
-  # 手动指定单个节点（排障或固定某条线路时用）
+  # 手动指定单个节点（排障或临时切某台机器的指定协议用）
   - name: 手动节点
     type: select
     include-all: true
     filter: '^(HK|US)-'
+
+  # ----------------------------
+  # 单机协议自动组（隐藏，不占面板版面）
+  # 自动在同台 VPS 的 Reality / Hysteria2 协议间选可用且更快者
+  # ----------------------------
+  - name: HK-03-节点组
+    type: url-test
+    hidden: true
+    include-all: true
+    filter: '^HK-03'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+
+  - name: HK-01-节点组
+    type: url-test
+    hidden: true
+    include-all: true
+    filter: '^HK-01'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+
+  - name: HK-02-节点组
+    type: url-test
+    hidden: true
+    include-all: true
+    filter: '^HK-02'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+
+  - name: US-01-节点组
+    type: url-test
+    hidden: true
+    include-all: true
+    filter: '^US-01'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+
+  - name: US-03-节点组
+    type: url-test
+    hidden: true
+    include-all: true
+    filter: '^US-03'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+
+  - name: US-02-节点组
+    type: url-test
+    hidden: true
+    include-all: true
+    filter: '^US-02'
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
 
 rules:
   # ============================
@@ -69,7 +158,7 @@ rules:
   - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
 
   # ============================
-  # 自建 VPS / 3x-ui 面板 / 节点域名：直连
+  # 自建 VPS / 3x-ui 面板 / NAS 域名与 IP：直连
   # ============================
   - DOMAIN,changhongsky.125152.xyz,DIRECT
   - DOMAIN,raksmart.125152.xyz,DIRECT
@@ -77,21 +166,59 @@ rules:
   - DOMAIN,hkaws.125152.xyz,DIRECT
   - DOMAIN,radsmart2.125152.xyz,DIRECT
   - DOMAIN,changhongsky.synology.me,DIRECT
-  - IP-CIDR,95.169.6.181/32,DIRECT,no-resolve
-  - IP-CIDR,104.233.148.156/32,DIRECT,no-resolve
-  - IP-CIDR,154.36.144.88/32,DIRECT,no-resolve
-  - IP-CIDR,43.199.154.252/32,DIRECT,no-resolve
-  - IP-CIDR,104.233.230.153/32,DIRECT,no-resolve
+  - IP-CIDR,95.169.6.181/32,DIRECT,no-resolve      # US-01
+  - IP-CIDR,104.233.148.156/32,DIRECT,no-resolve   # US-02/03
+  - IP-CIDR,104.233.230.153/32,DIRECT,no-resolve   # US-02/03
+  - IP-CIDR,154.36.149.100/32,DIRECT,no-resolve    # HK-01（已更新为新 IP）
+  - IP-CIDR,43.199.154.252/32,DIRECT,no-resolve    # HK-02 (AWS)
+  - IP-CIDR,70.39.202.25/32,DIRECT,no-resolve      # HK-03（新增补全）
 
   # ============================
-  # 流媒体：流媒体组（默认 香港自动）
+  # AI 服务：默认走美国故障转移 (US-01)
   # ============================
-  - GEOSITE,youtube,流媒体
-  - GEOSITE,netflix,流媒体
-  - GEOSITE,disney,流媒体
-  - DOMAIN-SUFFIX,disneyplus.com,流媒体
-  - DOMAIN-SUFFIX,disney-plus.net,流媒体
-  - DOMAIN-SUFFIX,disney.com,流媒体
+  - GEOSITE,openai,AI 服务
+  - GEOSITE,anthropic,AI 服务
+  - DOMAIN-SUFFIX,openai.com,AI 服务
+  - DOMAIN-SUFFIX,chatgpt.com,AI 服务
+  - DOMAIN-SUFFIX,oaistatic.com,AI 服务
+  - DOMAIN-SUFFIX,oaiusercontent.com,AI 服务
+  - DOMAIN-SUFFIX,anthropic.com,AI 服务
+  - DOMAIN-SUFFIX,claude.ai,AI 服务
+  - DOMAIN-SUFFIX,gemini.google.com,AI 服务
+  - DOMAIN-SUFFIX,aistudio.google.com,AI 服务
+  - DOMAIN-SUFFIX,generativelanguage.googleapis.com,AI 服务
+  - DOMAIN-SUFFIX,ai.google.dev,AI 服务
+  - DOMAIN-SUFFIX,notebooklm.google.com,AI 服务
+  - DOMAIN-SUFFIX,labs.google,AI 服务
+  - DOMAIN-SUFFIX,perplexity.ai,AI 服务
+  - DOMAIN-SUFFIX,x.ai,AI 服务
+  - DOMAIN-SUFFIX,grok.com,AI 服务
+  - DOMAIN-SUFFIX,cursor.sh,AI 服务
+  - DOMAIN-SUFFIX,cursor.com,AI 服务
+  - DOMAIN-SUFFIX,copilot.microsoft.com,AI 服务
+
+  # ============================
+  # YouTube：默认走美国故障转移 (US-01 大带宽)
+  # ============================
+  - GEOSITE,youtube,YouTube
+
+  # ============================
+  # 港台流媒体：默认走香港故障转移 (HK-03 港区字幕)
+  # ============================
+  - GEOSITE,netflix,港台流媒体
+  - GEOSITE,disney,港台流媒体
+  - DOMAIN-SUFFIX,disneyplus.com,港台流媒体
+  - DOMAIN-SUFFIX,disney-plus.net,港台流媒体
+  - DOMAIN-SUFFIX,disney.com,港台流媒体
+  - DOMAIN-SUFFIX,viu.com,港台流媒体
+  - DOMAIN-SUFFIX,viu.tv,港台流媒体
+  - DOMAIN-SUFFIX,tvb.com,港台流媒体
+  - DOMAIN-SUFFIX,tvbanywhere.com,港台流媒体
+
+  # ============================
+  # TikTok：默认走美国故障转移 (US-01)
+  # ============================
+  - GEOSITE,tiktok,TikTok
 
   # ============================
   # 中国大陆：直连
@@ -100,6 +227,6 @@ rules:
   - GEOIP,CN,DIRECT,no-resolve
 
   # ============================
-  # 其他境外：PROXY（默认 美国自动）
+  # 其他境外：PROXY（默认 香港故障转移 HK-03）
   # ============================
   - MATCH,PROXY
