@@ -52,10 +52,10 @@ proxy-groups:
       - 美国故障转移
       - 手动节点
       
-   # 成人内容：默认美国故障转移
-   - name: 成人内容
-     type: select
-     proxies:
+  # 成人内容：默认美国故障转移
+  - name: 成人内容
+    type: select
+    proxies:
       - 美国故障转移
       - 香港故障转移
       - 手动节点
@@ -229,7 +229,7 @@ rules:
   # ============================
   - GEOSITE,tiktok,TikTok
 
-  # 加到 rules: 里面（放在 GEOSITE,CN,DIRECT 之前）
+  # 成人内容：默认走美国故障转移 (US-01 大带宽)
   - GEOSITE,category-porn,成人内容
   
   # ============================
