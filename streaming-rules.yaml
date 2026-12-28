@@ -22,7 +22,7 @@ proxy-groups:
       - 手动节点
       - DIRECT
 
-  # AI 生产力出口（ChatGPT / Claude / Gemini / Grok / Perplexity 等）；默认美西 9929
+  # AI 生产力出口（ChatGPT / Claude / Gemini / Grok / Perplexity / Muse 等）；默认美西 9929
   - name: AI 服务
     type: select
     proxies:
@@ -196,6 +196,7 @@ rules:
   - DOMAIN-SUFFIX,cursor.sh,AI 服务
   - DOMAIN-SUFFIX,cursor.com,AI 服务
   - DOMAIN-SUFFIX,copilot.microsoft.com,AI 服务
+  - DOMAIN-SUFFIX,muse.ai,AI 服务
 
   # ============================
   # YouTube：默认走美国故障转移 (US-01 大带宽)
